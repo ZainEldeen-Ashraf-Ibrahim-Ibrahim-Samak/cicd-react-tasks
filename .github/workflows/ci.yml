@@ -1,0 +1,151 @@
+# Continuous Integration: every change is linted, tested, scanned and built
+name: 01 - CI
+
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'release/**']
+  pull_request:
+    branches: [main]
+  # Manual run from the Actions tab, with inputs
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [development, staging, production]
+        default: development
+      run_audit:
+        description: Run the security scan
+        type: boolean
+        default: true
+  # Every Monday at 06:00 UTC
+  schedule:
+    - cron: '0 6 * * 1'
+
+# The GITHUB_TOKEN can only read the code in this workflow
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  # Jobs without "needs" start in parallel: info, lint, test, security
+  info:
+    name: Context and expressions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print the GitHub context
+        # Values go through env (not straight into the script) to avoid script injection
+        env:
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          SHA: ${{ github.sha }}
+          TARGET: ${{ inputs.environment || 'development' }}
+        run: |
+          echo "Event: $EVENT"
+          echo "Repository: $REPO"
+          echo "Branch: $BRANCH"
+          echo "Started by: $ACTOR"
+          echo "Commit: $SHA"
+          echo "Target environment: $TARGET"
+      - name: Only on the main branch
+        if: github.ref == 'refs/heads/main'
+        run: echo "This is the main branch"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  test:
+    name: Test (Node ${{ matrix.node }} on ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  security:
+    name: Security scan
+    if: github.event_name != 'workflow_dispatch' || inputs.run_audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Fail on high severity vulnerabilities
+        run: npm audit --audit-level=high
+
+  build:
+    name: Build
+    needs: [lint, test, security] # sequential: waits for the three jobs
+    # Still build when the security scan was switched off by hand
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_APP_ENV: ${{ inputs.environment || 'development' }}
+          VITE_COMMIT_SHA: ${{ github.sha }}
+          VITE_RUN_NUMBER: ${{ github.run_number }}
+      - name: Save the build as an artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: dist/
+          retention-days: 7
+
+  verify:
+    name: Verify artifact
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      # A new runner starts empty, so the files are passed between jobs as an artifact
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist
+      - run: |
+          test -f dist/index.html
+          ls -R dist
+
+  notify:
+    name: Report failure
+    needs: [lint, test, security, build, verify]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the failure to the run summary
+        env:
+          BRANCH: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: echo "CI failed on $BRANCH - $RUN_URL" >> "$GITHUB_STEP_SUMMARY"
