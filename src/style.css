@@ -1,9 +1,52 @@
-body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #1f2937; margin: 0; }
-main { max-width: 480px; margin: 40px auto; padding: 24px; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px #0001; }
-form, li { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
-form input { flex: 1; padding: 8px; }
+/* 1. Variables: change a colour here and it changes everywhere */
+:root {
+  --page: #f4f6f8;
+  --card: #ffffff;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --primary: #2563eb;
+  --danger: #dc2626;
+}
+
+/* 2. Dark mode: the same names, other values */
+body.dark {
+  --page: #0f172a;
+  --card: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --line: #334155;
+}
+
+/* 3. Page and card */
+body { font-family: system-ui, sans-serif; background: var(--page); color: var(--text); margin: 0; transition: background .3s; }
+main { max-width: 480px; margin: 40px auto; padding: 24px; background: var(--card); border-radius: 12px; box-shadow: 0 2px 12px #0002; }
+
+/* 4. Rows: flex puts the children side by side */
+header, form, nav, li, .bar { display: flex; gap: 8px; align-items: center; }
+header, li, .bar { justify-content: space-between; }
+
+/* 5. Inputs and buttons */
+input:not([type='checkbox']) { flex: 1; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); cursor: pointer; }
+button:hover { border-color: var(--primary); }
+button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+button.danger { color: var(--danger); margin-inline-start: 6px; }
+nav button { text-transform: capitalize; }
+
+/* 6. Progress bar */
+.progress { height: 10px; margin-top: 16px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.progress div { height: 100%; background: #16a34a; transition: width .4s; }
+
+/* 7. List */
 ul { list-style: none; padding: 0; }
-li { padding: 6px 0; border-bottom: 1px solid #e5e7eb; }
-.done { text-decoration: line-through; color: #9ca3af; }
-button { padding: 6px 12px; cursor: pointer; }
-footer { margin-top: 24px; font-size: 12px; color: #6b7280; }
+li { padding: 8px 0; border-bottom: 1px solid var(--line); animation: appear .25s; }
+@keyframes appear { from { opacity: 0; transform: translateY(-6px); } }
+.done { text-decoration: line-through; color: var(--muted); }
+.empty { text-align: center; color: var(--muted); }
+footer { margin-top: 24px; font-size: 12px; color: var(--muted); }
+
+/* 8. Small screens */
+@media (max-width: 520px) {
+  main { margin: 0; border-radius: 0; min-height: 100vh; }
+}

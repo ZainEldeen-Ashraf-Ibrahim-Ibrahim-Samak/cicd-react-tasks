@@ -17,3 +17,27 @@ export function removeTask(tasks, id) {
 export function countLeft(tasks) {
   return tasks.filter((task) => !task.done).length;
 }
+
+// Rename a task; an empty title keeps the old one
+export function editTask(tasks, id, title) {
+  const clean = title.trim();
+  if (!clean) return tasks;
+  return tasks.map((task) => (task.id === id ? { ...task, title: clean } : task));
+}
+
+// filter is 'all', 'active' or 'done'
+export function filterTasks(tasks, filter) {
+  if (filter === 'active') return tasks.filter((task) => !task.done);
+  if (filter === 'done') return tasks.filter((task) => task.done);
+  return tasks;
+}
+
+export function clearDone(tasks) {
+  return tasks.filter((task) => !task.done);
+}
+
+// Percentage of finished tasks, 0 to 100
+export function progress(tasks) {
+  if (tasks.length === 0) return 0;
+  return Math.round(((tasks.length - countLeft(tasks)) / tasks.length) * 100);
+}
